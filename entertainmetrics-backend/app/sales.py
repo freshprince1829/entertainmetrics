@@ -72,7 +72,7 @@ def validate_new_snapshot(
 
     # The calendar date is taken in the timezone the client sent, i.e. the
     # local date at the venue.
-    latest_allowed = event.event_date + timedelta(days=LATE_ENTRY_GRACE_DAYS)
+    latest_allowed = event.effective_end_date + timedelta(days=LATE_ENTRY_GRACE_DAYS)
     if new.recorded_at.date() > latest_allowed:
         return (
             "recorded_at is too late: snapshots can be logged up to "
@@ -302,8 +302,14 @@ def compute_progress(
     event: models.Event, snapshots: list[models.TicketSalesSnapshot], today: date
 ) -> dict:
     ordered = sort_snapshots(snapshots)
-    days_until_event = (event.event_date - today).days
-    phase = event_phase(event.event_date, today)
+    end_date = event.effective_end_date
+    days_until_event = max((event.event_date - today).days, 0)
+    if today < event.event_date:
+        phase = "pre-event"
+    elif today <= end_date:
+        phase = "event-day"
+    else:
+        phase = "post-event"
     base = {
         "event_id": event.id,
         "capacity": event.capacity,
@@ -442,7 +448,13 @@ def compute_live_vs_predicted(
 
     return {
         "event_id": event.id,
-        "phase": event_phase(event.event_date, today),
+        "phase": (
+            "pre-event"
+            if today < event.event_date
+            else "event-day"
+            if today <= event.effective_end_date
+            else "post-event"
+        ),
         "recorded_at": as_utc(latest.recorded_at) if latest else None,
         "predicted_attendance": predicted,
         "tickets_sold_so_far": tickets,
@@ -469,7 +481,7 @@ def compute_event_day_patterns(
     gate_shares = []
     show_rates = []
     for event in events:
-        if event.id == exclude_event_id or event.event_date >= today:
+        if event.id == exclude_event_id or event.effective_end_date >= today:
             continue
         ordered = sort_snapshots(event.sales_snapshots)
         if not ordered:
@@ -528,7 +540,7 @@ def apply_sales_signals(
 
     latest = ordered[-1]
     velocity = sales_velocity(ordered)
-    days_until_event = (event.event_date - today).days
+    days_until_event = max((event.effective_end_date - today).days, 0)
     projected = projected_final_sales(
         latest.tickets_sold_total, velocity, days_until_event, capacity
     )

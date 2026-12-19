@@ -8,6 +8,7 @@ class EventCreate(BaseModel):
     event_name: str
     event_type: str
     event_date: date
+    event_end_date: date | None = None
     venue: str
     city: str
     ticket_price: float
@@ -16,6 +17,12 @@ class EventCreate(BaseModel):
     actual_attendance: int | None = None
     revenue: float | None = None
 
+    @model_validator(mode="after")
+    def validate_date_range(self):
+        if self.event_end_date is not None and self.event_end_date < self.event_date:
+            raise ValueError("event_end_date cannot be before event_date")
+        return self
+
 
 class EventUpdate(BaseModel):
     """Editable event details. Every field is optional; only the fields sent
@@ -23,6 +30,7 @@ class EventUpdate(BaseModel):
     event_name: str | None = Field(default=None, min_length=1, max_length=200)
     event_type: str | None = Field(default=None, min_length=1, max_length=100)
     event_date: date | None = None
+    event_end_date: date | None = None
     venue: str | None = Field(default=None, min_length=1, max_length=200)
     city: str | None = Field(default=None, min_length=1, max_length=100)
     ticket_price: float | None = Field(default=None, ge=0)
@@ -64,6 +72,7 @@ class EventResponse(BaseModel):
     event_name: str
     event_type: str
     event_date: date
+    event_end_date: date | None = None
     venue: str
     city: str
     ticket_price: float

@@ -269,7 +269,7 @@ def compute_tier_patterns(
     premium_shares = []
     early_bird_shares = []
     for event in events:
-        if event.id == exclude_event_id or event.event_date >= today:
+        if event.id == exclude_event_id or event.effective_end_date >= today:
             continue
         latest = latest_tier_snapshot(event.sales_snapshots)
         if latest is None:

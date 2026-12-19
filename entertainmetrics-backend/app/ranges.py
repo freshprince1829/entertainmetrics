@@ -63,7 +63,7 @@ def compute_band(
     velocity = sales_velocity(ordered)
     if velocity is not None:
         latest = ordered[-1].tickets_sold_total
-        days = max((event.event_date - today).days, 0)
+        days = max((event.effective_end_date - today).days, 0)
         sales_low = min(capacity, max(latest, latest + SALES_LOW_PACE * velocity * days))
         sales_high = min(capacity, max(latest, latest + SALES_HIGH_PACE * velocity * days))
         low = BAND_SALES_WEIGHT * sales_low + (1 - BAND_SALES_WEIGHT) * formula_low

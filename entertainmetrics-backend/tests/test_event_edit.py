@@ -26,6 +26,32 @@ def test_edit_event_details(client):
     assert listed["event_name"] == "Sol Fest"
 
 
+def test_event_date_ranges(client):
+    start = TODAY + timedelta(days=10)
+    end = start + timedelta(days=2)
+    event = make_event(
+        client,
+        days_from_today=10,
+        event_name="Three Day Fest",
+        event_end_date=end.isoformat(),
+    )
+    assert event["event_date"] == start.isoformat()
+    assert event["event_end_date"] == end.isoformat()
+
+    invalid = client.post("/events", json={
+        "event_name": "Invalid Range",
+        "event_type": "Festival",
+        "event_date": start.isoformat(),
+        "event_end_date": (TODAY + timedelta(days=5)).isoformat(),
+        "venue": "Test Venue",
+        "city": "Nairobi",
+        "ticket_price": 1000,
+        "marketing_spend": 50000,
+        "capacity": 1000,
+    })
+    assert invalid.status_code == 422
+
+
 def test_edit_validation_and_404(client):
     event = make_event(client)
     assert patch(client, 999, event_name="X").status_code == 404

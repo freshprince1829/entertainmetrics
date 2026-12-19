@@ -219,7 +219,8 @@ def get_me(user: dict = Depends(auth.get_current_user)):
 
 @app.post("/events", response_model=schemas.EventResponse)
 def create_event(event: schemas.EventCreate, db: Session = Depends(get_db)):
-    if event.event_date > date.today() and (
+    end_date = event.event_end_date or event.event_date
+    if end_date > date.today() and (
         event.actual_attendance is not None or event.revenue is not None
     ):
         raise HTTPException(
@@ -271,6 +272,15 @@ def update_event(event_id: int, changes: schemas.EventUpdate, db: Session = Depe
                 )
 
         new_date = updates.get("event_date")
+        new_end_date = updates.get("event_end_date")
+        start_date = new_date if new_date is not None else event.event_date
+        end_date = (
+            new_end_date
+            if new_end_date is not None
+            else new_date
+            if new_date is not None and event.event_end_date is None
+            else event.effective_end_date
+        )
         if new_date is not None and new_date != event.event_date:
             has_actuals = event.actual_attendance is not None or event.revenue is not None
             if has_actuals and new_date > date.today():
@@ -292,6 +302,13 @@ def update_event(event_id: int, changes: schemas.EventUpdate, db: Session = Depe
                             f"event date cannot be earlier than {earliest_allowed.isoformat()}"
                         ),
                     )
+        if end_date < start_date:
+            raise HTTPException(
+                status_code=422,
+                detail="event_end_date cannot be before event_date",
+            )
+        if new_date is not None and event.event_end_date is None and new_end_date is None:
+            updates["event_end_date"] = new_date
 
         return crud.update_event(db, event, updates)
     except HTTPException:
@@ -332,7 +349,7 @@ def update_event_actuals(
         event = db.get(models.Event, event_id)
         if event is None:
             raise HTTPException(status_code=404, detail="Event not found")
-        if event.event_date > date.today():
+        if event.effective_end_date > date.today():
             raise HTTPException(
                 status_code=400,
                 detail="Actual results can only be recorded once the event date has passed",
@@ -596,7 +613,7 @@ def finalize_actuals(event_id: int, db: Session = Depends(get_db)):
     actuals. Snapshots never change actuals on their own."""
     try:
         event = _get_event_or_404(db, event_id)
-        if event.event_date > date.today():
+        if event.effective_end_date > date.today():
             raise HTTPException(
                 status_code=400,
                 detail="An event can only be closed out on or after its event date",

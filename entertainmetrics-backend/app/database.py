@@ -26,6 +26,7 @@ def get_db():
 # tables, so these are added by ensure_added_columns() at startup. Each entry:
 # (table, column, column DDL, optional backfill SQL run once when added).
 ADDED_COLUMNS = (
+    ("events", "event_end_date", "DATE", "UPDATE events SET event_end_date = event_date"),
     (
         "ticket_tiers",
         "access_level",

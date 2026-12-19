@@ -27,6 +27,7 @@ import {
   confidencePillClass,
   formatCompact,
   formatDate,
+  formatEventDateRange,
   formatKes,
   formatNumber,
   formatPriceRange,
@@ -428,7 +429,7 @@ function DashboardPage() {
   const insights = buildInsights(stats, periodRows, upcomingStats, unforecasted);
 
   const liveEvents = allEvents.filter(
-    (event) => canRecordActuals(event.event_date) && isUpcoming(event.event_date),
+    (event) => canRecordActuals(event.event_date, event.event_end_date) && isUpcoming(event.event_date, event.event_end_date),
   );
   const comparisonItems = comparison?.items ?? [];
   const awaitingItems = comparison?.awaiting_results ?? [];
@@ -861,7 +862,7 @@ function DashboardPage() {
                 {awaitingItems.map((item) => (
                   <tr key={item.event_id}>
                     <td>{item.event_name}</td>
-                    <td>{formatDate(item.event_date)}</td>
+                    <td>{formatEventDateRange(item.event_date, item.event_end_date)}</td>
                     <td>
                       {item.predicted_attendance != null
                         ? formatNumber(item.predicted_attendance)
@@ -869,7 +870,7 @@ function DashboardPage() {
                     </td>
                     <td>{formatKes(item.predicted_revenue)}</td>
                     <td>
-                      {canRecordActuals(item.event_date) ? (
+                      {canRecordActuals(item.event_date, item.event_end_date) ? (
                         <Link to="/events" className="pill pill-low">
                           Results not recorded
                         </Link>

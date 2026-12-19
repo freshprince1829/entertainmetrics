@@ -1,3 +1,5 @@
+from datetime import date
+
 from sqlalchemy import (
     Boolean,
     Column,
@@ -22,6 +24,7 @@ class Event(Base):
     event_name = Column(String, nullable=False)
     event_type = Column(String, nullable=False)
     event_date = Column(Date, nullable=False)
+    event_end_date = Column(Date, nullable=True)
     venue = Column(String, nullable=False)
     city = Column(String, nullable=False)
     ticket_price = Column(Float, nullable=False)
@@ -53,6 +56,10 @@ class Event(Base):
     )
 
     # Read-only summaries of the ticket tiers, exposed as optional API fields.
+    @property
+    def effective_end_date(self) -> date:
+        return self.event_end_date or self.event_date
+
     @property
     def tier_count(self) -> int:
         return len(self.tiers)

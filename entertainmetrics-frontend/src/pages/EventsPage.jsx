@@ -20,6 +20,7 @@ import { useAuth } from "../auth/useAuth";
 import {
   canRecordActuals,
   formatDate,
+  formatEventDateRange,
   formatKes,
   formatNumber,
   formatPriceRange,
@@ -34,6 +35,7 @@ const initialForm = {
   event_name: "",
   event_type: "",
   event_date: "",
+  event_end_date: "",
   venue: "",
   city: "",
   ticket_price: "",
@@ -66,11 +68,12 @@ function NewEventModal({ onClose, onCreated }) {
     setSubmitting(true);
     setError("");
 
-    const includeActuals = canRecordActuals(formData.event_date);
+    const includeActuals = canRecordActuals(formData.event_date, formData.event_end_date);
     const payload = {
       event_name: formData.event_name,
       event_type: formData.event_type,
       event_date: formData.event_date,
+      event_end_date: formData.event_end_date || formData.event_date,
       venue: formData.venue,
       city: formData.city,
       ticket_price: Number(formData.ticket_price),
@@ -118,8 +121,17 @@ function NewEventModal({ onClose, onCreated }) {
               ))}
             </datalist>
           </Field>
-          <Field label="Date">
+          <Field label="Start date">
             <input name="event_date" type="date" value={formData.event_date} onChange={handleChange} required />
+          </Field>
+          <Field label="End date">
+            <input
+              name="event_end_date"
+              type="date"
+              min={formData.event_date || undefined}
+              value={formData.event_end_date}
+              onChange={handleChange}
+            />
           </Field>
           <Field label="Venue">
             <input name="venue" value={formData.venue} onChange={handleChange} required />
@@ -142,7 +154,7 @@ function NewEventModal({ onClose, onCreated }) {
           </Field>
         </div>
 
-        {canRecordActuals(formData.event_date) && (
+        {canRecordActuals(formData.event_date, formData.event_end_date) && (
           <>
             <div className="form-section">
               Actual results <span className="optional">optional — for events that have already happened</span>
@@ -253,7 +265,7 @@ function ActualsForm({ event, onSaved }) {
 }
 
 const EDITABLE_FIELDS = [
-  "event_name", "event_type", "event_date", "venue", "city",
+  "event_name", "event_type", "event_date", "event_end_date", "venue", "city",
   "ticket_price", "marketing_spend", "capacity",
 ];
 const NUMBER_FIELDS = new Set(["ticket_price", "marketing_spend", "capacity"]);
@@ -273,7 +285,11 @@ function EditEventForm({ event, onCancel, onSaved }) {
   // Only fields that actually changed are sent.
   const changes = {};
   EDITABLE_FIELDS.forEach((field) => {
-    const value = NUMBER_FIELDS.has(field) ? Number(formData[field]) : formData[field].trim();
+    let value = NUMBER_FIELDS.has(field) ? Number(formData[field]) : formData[field].trim();
+    if (field === "event_end_date") {
+      value = value || formData.event_date;
+      if (value === event.event_date && event.event_end_date == null) return;
+    }
     if (value !== event[field]) changes[field] = value;
   });
   const changedCount = Object.keys(changes).length;
@@ -311,8 +327,17 @@ function EditEventForm({ event, onCancel, onSaved }) {
             ))}
           </datalist>
         </Field>
-        <Field label="Date">
+        <Field label="Start date">
           <input name="event_date" type="date" value={formData.event_date} onChange={handleChange} required />
+        </Field>
+        <Field label="End date">
+          <input
+            name="event_end_date"
+            type="date"
+            min={formData.event_date || undefined}
+            value={formData.event_end_date}
+            onChange={handleChange}
+          />
         </Field>
         <Field label="Venue">
           <input name="venue" value={formData.venue} onChange={handleChange} required maxLength={200} />
@@ -518,7 +543,7 @@ function EventDrawer({ event, artists, onClose, onEventUpdated, onDeleted }) {
       : null;
 
   return (
-    <Modal title={event.event_name} description={`${event.event_type} · ${formatDate(event.event_date)}`} onClose={onClose} side>
+    <Modal title={event.event_name} description={`${event.event_type} · ${formatEventDateRange(event)}`} onClose={onClose} side>
       {editing ? (
         <EditEventForm
           event={event}
@@ -568,7 +593,7 @@ function EventDrawer({ event, artists, onClose, onEventUpdated, onDeleted }) {
       <ReadOnlyNotice />
 
       {isAdmin &&
-        (canRecordActuals(event.event_date) ? (
+        (canRecordActuals(event.event_date, event.event_end_date) ? (
           <ActualsForm
             key={`${event.actual_attendance}-${event.revenue}`}
             event={event}
@@ -576,7 +601,7 @@ function EventDrawer({ event, artists, onClose, onEventUpdated, onDeleted }) {
           />
         ) : (
           <p className="panel-subtext">
-            Actual results can be recorded once the event date ({formatDate(event.event_date)}) arrives.
+            Actual results can be recorded once the event ends ({formatEventDateRange(event)}).
           </p>
         ))}
 
@@ -756,8 +781,8 @@ function EventsPage() {
     return events
       .filter((event) => {
         if (typeFilter && event.event_type !== typeFilter) return false;
-        if (statusFilter === "upcoming" && !isUpcoming(event.event_date)) return false;
-        if (statusFilter === "past" && isUpcoming(event.event_date)) return false;
+        if (statusFilter === "upcoming" && !isUpcoming(event.event_date, event.event_end_date)) return false;
+        if (statusFilter === "past" && isUpcoming(event.event_date, event.event_end_date)) return false;
         if (!term) return true;
         return [event.event_name, event.venue, event.city, event.event_type]
           .join(" ")
@@ -768,7 +793,7 @@ function EventsPage() {
   }, [events, search, typeFilter, statusFilter]);
 
   const stats = useMemo(() => {
-    const upcoming = events.filter((event) => isUpcoming(event.event_date)).length;
+    const upcoming = events.filter((event) => isUpcoming(event.event_date, event.event_end_date)).length;
     const capacity = events.reduce((sum, event) => sum + (event.capacity || 0), 0);
     const recordedRevenue = events.reduce((sum, event) => sum + (event.revenue || 0), 0);
     return { upcoming, capacity, recordedRevenue };
@@ -869,7 +894,7 @@ function EventsPage() {
                 <tbody>
                   {filtered.map((event) => {
                     const prediction = latestPrediction[event.id];
-                    const upcoming = isUpcoming(event.event_date);
+                    const upcoming = isUpcoming(event.event_date, event.event_end_date);
                     return (
                       <tr
                         key={event.id}
@@ -889,7 +914,7 @@ function EventsPage() {
                           </div>
                         </td>
                         <td>
-                          {formatDate(event.event_date)}
+                          {formatEventDateRange(event)}
                           <div>
                             <span className={upcoming ? "pill pill-high" : "pill pill-low"}>
                               {upcoming ? "Upcoming" : "Past"}

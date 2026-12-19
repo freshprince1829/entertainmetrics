@@ -193,7 +193,7 @@ def compute_cross_event_patterns(events: list[models.Event], today: date) -> dic
     per_event = []
     early_bird_days = []
     for event in events:
-        if event.event_date >= today or event.actual_attendance is None:
+        if event.effective_end_date >= today or event.actual_attendance is None:
             continue
         analytics = compute_tier_analytics(event, event.tiers, event.sales_snapshots)
         if not analytics["has_tier_data"]:

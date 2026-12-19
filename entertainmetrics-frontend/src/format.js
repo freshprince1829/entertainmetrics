@@ -48,13 +48,22 @@ function todayIso() {
   ].join("-");
 }
 
-export function isUpcoming(eventDate) {
-  return String(eventDate) >= todayIso();
+export function isUpcoming(eventDate, eventEndDate) {
+  return todayIso() <= String(eventEndDate || eventDate);
 }
 
-// Actual results can be recorded from the event day onwards (matches the API).
-export function canRecordActuals(eventDate) {
-  return Boolean(eventDate) && String(eventDate) <= todayIso();
+// Actual results can be recorded once the full event range has ended.
+export function canRecordActuals(eventDate, eventEndDate) {
+  const endDate = eventEndDate || eventDate;
+  return Boolean(endDate) && String(endDate) <= todayIso();
+}
+
+export function formatEventDateRange(eventOrStart, eventEnd) {
+  const start = typeof eventOrStart === "object" ? eventOrStart.event_date : eventOrStart;
+  const end = typeof eventOrStart === "object" ? eventOrStart.event_end_date : eventEnd;
+  if (!start) return "-";
+  if (!end || end === start) return formatDate(start);
+  return `${formatDate(start)} - ${formatDate(end)}`;
 }
 
 export function confidencePillClass(score) {

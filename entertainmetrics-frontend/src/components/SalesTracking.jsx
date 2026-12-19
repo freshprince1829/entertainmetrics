@@ -620,7 +620,7 @@ export function SalesTrackingSection({ event, tiers = [], onEventUpdated, onTier
             <StatCard label="Projected final sales" value={formatNumber(progress.projected_final_sales)}
               note="capped at capacity" />
           </div>
-          <SalesChart snapshots={snapshots} progress={progress} eventDate={event.event_date} />
+          <SalesChart snapshots={snapshots} progress={progress} eventDate={event.event_end_date || event.event_date} />
           <p className="live-note">{progress.explanation}</p>
           {tiers.length > 0 && (
             <>
@@ -630,7 +630,7 @@ export function SalesTrackingSection({ event, tiers = [], onEventUpdated, onTier
             </>
           )}
           <SnapshotTable eventId={event.id} snapshots={snapshots} onDeleted={reloadSales} canDelete={isAdmin} />
-          {isAdmin && canRecordActuals(event.event_date) && progress.finalize_preview && (
+          {isAdmin && canRecordActuals(event.event_date, event.event_end_date) && progress.finalize_preview && (
             <CloseOutPanel
               event={event}
               preview={progress.finalize_preview}
